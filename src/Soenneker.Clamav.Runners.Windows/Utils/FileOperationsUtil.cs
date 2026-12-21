@@ -67,11 +67,9 @@ public sealed class FileOperationsUtil : IFileOperationsUtil
         ZipFile.ExtractToDirectory(asset, extractDirectory);
 
         string[] files = await _fileUtil.GetAllFileNamesInDirectoryRecursively(extractDirectory, log: false, cancellationToken).NoSync();
-        string[] scanners = files.Where(static file => Path.GetFileName(file).Equals("clamscan.exe", StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (scanners.Length != 1)
-            throw new FileNotFoundException("The ClamAV archive did not contain exactly one clamscan.exe executable.");
+        string scanner = FindScanner(files);
 
-        string stageDirectory = Path.GetDirectoryName(scanners[0])!;
+        string stageDirectory = Path.GetDirectoryName(scanner)!;
         string freshclamPath = Path.Combine(stageDirectory, "freshclam.exe");
         if (!await _fileUtil.Exists(freshclamPath, cancellationToken).NoSync())
             throw new FileNotFoundException("The ClamAV archive did not contain freshclam.exe.", freshclamPath);
@@ -91,6 +89,23 @@ public sealed class FileOperationsUtil : IFileOperationsUtil
         return stageDirectory;
     }
 
+    private static string FindScanner(string[] files)
+    {
+        string? scanner = null;
+        foreach (string file in files)
+        {
+            if (!Path.GetFileName(file.AsSpan()).Equals("clamscan.exe", StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            if (scanner is not null)
+                throw new FileNotFoundException("The ClamAV archive did not contain exactly one clamscan.exe executable.");
+
+            scanner = file;
+        }
+
+        return scanner ?? throw new FileNotFoundException("The ClamAV archive did not contain exactly one clamscan.exe executable.");
+    }
+
     public async ValueTask PrepareFreshclamRuntime(string stageDirectory, CancellationToken cancellationToken = default)
     {
         string[] files = Directory.GetFiles(stageDirectory);
@@ -98,7 +113,7 @@ public sealed class FileOperationsUtil : IFileOperationsUtil
         foreach (string file in files)
         {
             if (Path.GetExtension(file).Equals(".exe", StringComparison.OrdinalIgnoreCase) &&
-                !Path.GetFileName(file).Equals("freshclam.exe", StringComparison.OrdinalIgnoreCase))
+                !Path.GetFileName(file.AsSpan()).Equals("freshclam.exe", StringComparison.OrdinalIgnoreCase))
                 await _fileUtil.Delete(file, log: false, cancellationToken: cancellationToken).NoSync();
         }
 
