@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.IO.Compression;
-using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -49,7 +48,7 @@ public sealed class FileOperationsUtil : IFileOperationsUtil
             throw new InvalidDataException("The latest stable ClamAV release has no recognized release tag.");
 
         string assetName = $"{releaseTag}.win.x64.zip";
-        ReleaseAsset? archive = release.Assets?.FirstOrDefault(asset => string.Equals(asset.Name, assetName, StringComparison.OrdinalIgnoreCase));
+        ReleaseAsset? archive = FindAsset(release, assetName);
         if (archive?.BrowserDownloadUrl is not string downloadUrl)
             throw new FileNotFoundException($"Could not find '{assetName}' in the latest stable ClamAV release.");
 
@@ -87,6 +86,20 @@ public sealed class FileOperationsUtil : IFileOperationsUtil
         _logger.LogInformation("Prepared Windows x64 ClamAV runtime at {StageDirectory}", stageDirectory);
         Version = releaseTag.Replace("clamav-", "");
         return stageDirectory;
+    }
+
+    private static ReleaseAsset? FindAsset(Release release, string assetName)
+    {
+        if (release.Assets is not { } assets)
+            return null;
+
+        foreach (ReleaseAsset asset in assets)
+        {
+            if (string.Equals(asset.Name, assetName, StringComparison.OrdinalIgnoreCase))
+                return asset;
+        }
+
+        return null;
     }
 
     private static string FindScanner(string[] files)
