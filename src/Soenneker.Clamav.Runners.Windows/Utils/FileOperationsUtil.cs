@@ -57,7 +57,7 @@ public sealed class FileOperationsUtil : IFileOperationsUtil
         HttpClient httpClient = await _gitHubHttpClient.Get(cancellationToken).NoSync();
         _logger.LogInformation("Downloading asset {AssetName} from {DownloadUrl}", assetName, downloadUrl);
         using (Stream source = await httpClient.GetStreamAsync(downloadUrl, cancellationToken).NoSync())
-        await using (FileStream destination = File.Create(asset))
+        await using (FileStream destination = _fileUtil.OpenWrite(asset))
         {
             await source.CopyToAsync(destination, cancellationToken).NoSync();
         }
@@ -121,7 +121,7 @@ public sealed class FileOperationsUtil : IFileOperationsUtil
 
     public async ValueTask PrepareFreshclamRuntime(string stageDirectory, CancellationToken cancellationToken = default)
     {
-        string[] files = Directory.GetFiles(stageDirectory);
+        var files = await _directoryUtil.GetFilesByExtension(stageDirectory, "", cancellationToken: cancellationToken).NoSync();
 
         foreach (string file in files)
         {
